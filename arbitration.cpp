@@ -38,7 +38,7 @@
 #include <deque>
 #include <algorithm>
 
-struct StreamHandler {
+class StreamHandler {
     struct Message {
         Message(
                 uint64_t seqnum,
@@ -54,18 +54,23 @@ struct StreamHandler {
         std::size_t byteCount;
     };
 
+    std::deque<Message> unConsumed;
+    uint64_t next_seqnum = 1;
+
     void passMessageToConsumer( const Message & message ) {
         std::cout << "Consumer received message " << message.seqnum << "\n";
     }
 
-    std::deque<Message> unConsumed;
-
 public:
+
+    StreamHandler( )
+    {
+        unConsumed.push_back( { 0, 0, 0 } ); // So there's always an unConsumed.front( )
+    }
+
     void onMessage(const char /* stream */, const uint64_t seqnum,
                    const char* bytes, const std::size_t byteCount)
     {
-		static uint64_t next_seqnum = 1;
-
         if ( seqnum < next_seqnum ) {
             //  
             //  We're past this seq num already, discard the message.
