@@ -63,12 +63,7 @@ class StreamHandler {
 
 public:
 
-    StreamHandler( )
-    {
-        unConsumed.push_back( { 0, 0, 0 } ); // So there's always an unConsumed.front( )
-    }
-
-    void onMessage(const char /* stream */, const uint64_t seqnum,
+    void onMessage(const char, const uint64_t seqnum,
                    const char* bytes, const std::size_t byteCount)
     {
         if ( seqnum < next_seqnum ) {
@@ -88,7 +83,7 @@ public:
             passMessageToConsumer( message );
             while ( true ) {
                 ++ next_seqnum;
-                if ( unConsumed.front( ).seqnum == next_seqnum ) {
+                if ( not unConsumed.empty( ) and unConsumed.front( ).seqnum == next_seqnum ) {
                     passMessageToConsumer( unConsumed.front( ) );
                     unConsumed.pop_front( );
                 }
