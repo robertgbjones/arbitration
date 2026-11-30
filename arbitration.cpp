@@ -15,6 +15,11 @@
  */
 
 //  
+//  "I  have  only made this letter longer because I have not had the time
+//  to make it shorter."
+//  
+//           Blaise Pascal - The Provincial Letters
+//  
 //  Commentary...
 //  
 //  This  is  a vanilla feed arbitration question, and the key performance
@@ -61,53 +66,44 @@ class StreamHandler {
         std::cout << "Consumer received message " << message.seqnum << "\n";
     }
 
+    void discard( ) const { /* intentionally empty */ }
+
+    bool next_queued_is_next_reqd( ) const { return not unConsumed.empty( ) and unConsumed.front( ).seqnum == next_seqnum; }
+
+    void flush_one_message( )
+    {
+        passMessageToConsumer( unConsumed.front( ) );
+        ++ next_seqnum;
+        unConsumed.pop_front( );
+    }
+
+    void flush( ) { while ( next_queued_is_next_reqd( ) ) flush_one_message( ); }
+
+    void send_and_flush( const Message & message ) 
+    {
+        passMessageToConsumer( message );
+        ++ next_seqnum;
+        flush( );
+    }
+
+    void cache_if_not_duplicate( const Message & message )
+    {
+        auto insert_at = std::ranges::lower_bound( unConsumed, message.seqnum, {}, & Message::seqnum );
+        if ( insert_at == unConsumed.end( ) or insert_at -> seqnum != message.seqnum ) {
+            unConsumed.insert( insert_at, message );
+        }
+    }
+
 public:
 
     void onMessage(const char, const uint64_t seqnum,
                    const char* bytes, const std::size_t byteCount)
     {
-        if ( seqnum < next_seqnum ) {
-            //  
-            //  We're past this seq num already, discard the message.
-            //  
-            return;
-        }
-
         Message message { seqnum, bytes, byteCount };
 
-        if ( message.seqnum == next_seqnum ) {
-            //  
-            //  This  is the message we're waiting for, send it and flush as many mes-
-            //  sages as possible from cache.
-            //  
-            passMessageToConsumer( message );
-            while ( true ) {
-                ++ next_seqnum;
-                if ( not unConsumed.empty( ) and unConsumed.front( ).seqnum == next_seqnum ) {
-                    passMessageToConsumer( unConsumed.front( ) );
-                    unConsumed.pop_front( );
-                }
-                else
-                    break;
-            }
-            return;
-        }
-
-        //  
-        //  This  message is out of order ahead, we must cache it if it's not a du-
-        //  plicate.
-        //  
-        auto insert_at = std::ranges::lower_bound( unConsumed, message.seqnum, {}, & Message::seqnum );
-        if ( insert_at != unConsumed.end( ) && insert_at -> seqnum == message.seqnum ) {
-            //  
-            //  This message is a duplicate, discard it.
-            //  
-            return;
-        }
-        //  
-        //  This message is ahead, out of order, not a duplicate, so cache it.
-        //  
-        unConsumed.insert( insert_at, message );
+        if ( seqnum < next_seqnum ) return discard( );
+        if ( message.seqnum == next_seqnum ) return send_and_flush( message );
+        return cache_if_not_duplicate( message );
     }
 };
 
