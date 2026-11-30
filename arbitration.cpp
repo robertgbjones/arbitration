@@ -61,7 +61,7 @@ struct StreamHandler {
     std::deque<Message> unConsumed;
 
 public:
-    void onMessage(const char stream, const uint64_t seqnum,
+    void onMessage(const char /* stream */, const uint64_t seqnum,
                    const char* bytes, const std::size_t byteCount)
     {
 		static uint64_t next_seqnum = 1;
